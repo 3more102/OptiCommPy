@@ -1850,18 +1850,10 @@ def calcLinOSNR(Ns, Pin, α, Ls, OSNRin, NF=4.5, Fc=193.1e12, Bref=12.5e9):
 
     """
     G = α * Ls
-    NF_lin = 10 ** (NF / 10)  # amplifier noise figure (linear)
-    G_lin = 10 ** (G / 10)  # amplifier gain (linear)
-    nsp = (G_lin * NF_lin - 1) / (2 * (G_lin - 1))
-
-    # ASE noise power calculation:
-    # Ref. Eq.(54) of R. -J. Essiambre,et al, "Capacity Limits of Optical Fiber
-    # Networks," in Journal of Lightwave Technology, vol. 28, no. 4,
-    # pp. 662-701, Feb.15, 2010, doi: 10.1109/JLT.2009.2039464.
-    N_ase = (G_lin - 1) * nsp * const.h * Fc
-    P_ase = (2 * N_ase * Bref) / 1e-3  # in mW
-
-    P_ase_dBm = 10 * np.log10(P_ase)  # ASE power in dBm generated per EDFA
+    # Substitute n_sp into the ASE expression before evaluating it.
+    # This avoids dividing by G_lin - 1 at unity gain.
+    P_ase = np.expm1((G + NF) * np.log(10) / 10) * const.h * Fc * Bref / 1e-3
+    P_ase_dBm = -np.inf if P_ase == 0 else 10 * np.log10(P_ase)
 
     Pn_in_edfa = (Pin - OSNRin) - α * Ls  # ASE power sent to the 1st EDFA
     OSNR = np.zeros(Ns + 1)
