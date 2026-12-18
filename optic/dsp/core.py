@@ -1104,11 +1104,13 @@ def phaseNoise(lw, Nsamples, Ts, seed=None):
     if seed is not None:
         np.random.seed(seed)
 
-    σ2 = 2 * np.pi * lw * Ts
+    # The standard deviation can be representable even when its square
+    # overflows or underflows. Take roots before multiplying the scales.
+    sigma = np.sqrt(2 * np.pi) * np.sqrt(lw) * np.sqrt(Ts)
     phi = np.zeros(Nsamples)
 
     for ind in range(Nsamples - 1):
-        phi[ind + 1] = phi[ind] + np.random.normal(0, np.sqrt(σ2))
+        phi[ind + 1] = phi[ind] + np.random.normal(0, sigma)
 
     return phi
 
