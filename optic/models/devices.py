@@ -481,6 +481,10 @@ def photodiode(E, param=None):
 
     # |E|^2 computed as a real-valued array, so that noise addition and
     # filtering are performed with real (instead of complex) arithmetic
+    # Widen integer fields before squaring to avoid wraparound in the
+    # optical power (including signed minima and wide integer samples).
+    if E.dtype.kind in "biu":
+        E = E.astype(np.float64)
     Pin = E.real**2 + E.imag**2
 
     if nModes > 1:
