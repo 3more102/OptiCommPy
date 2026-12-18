@@ -979,9 +979,16 @@ def anorm(x):
     .. math::
         y[n] = \frac{x[n]}{\max_{m} |x[m]|}, \tag{1}
 
-    where the maximum is taken over all the elements of :math:`x`.
+    where the maximum is taken over all the elements of :math:`x`. An all-zero
+    field is returned unchanged in value.
     """
-    return x / np.max(np.abs(x))
+    # Scale the components before computing the magnitude, which can
+    # overflow even when both parts of every sample are finite.
+    scale = np.maximum(np.max(np.abs(x.real)), np.max(np.abs(x.imag)))
+    scaled = x / (np.float32(1) if scale == 0 else scale)
+    peak = np.max(np.abs(scaled))
+    return scaled / (np.float32(1) if peak == 0 else peak)
+
 
 
 @njit
