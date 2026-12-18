@@ -76,7 +76,9 @@ def simpleWDMTx(param):
     symbTxWDM : np.array
         Array of symbols per WDM carrier.
     param : optic.core.parameter object
-        System parameters for the WDM transmitter.
+        System parameters for the WDM transmitter. The returned
+        `wdmFreqGrid` lists one frequency offset per transmitted carrier,
+        in the same order as the carrier axis in `symbTxWDM`.
 
     Notes
     -----
@@ -152,14 +154,11 @@ def simpleWDMTx(param):
     # pulse shaping filter
     pulse = pulseShape(paramPulse)
 
-    # central frequencies of the WDM channels
+    # One centered frequency per transmitted carrier. Even-count grids
+    # straddle zero at half the channel spacing.
     freqGrid = (
-        np.arange(-np.floor(param.nChannels / 2), np.floor(param.nChannels / 2) + 1, 1)
-        * param.wdmGridSpacing
-    )
-
-    if (param.nChannels % 2) == 0:
-        freqGrid += param.wdmGridSpacing / 2
+        np.arange(param.nChannels) - (param.nChannels - 1) / 2
+    ) * param.wdmGridSpacing
 
     if type(param.powerPerChannel) == list:
         assert (
