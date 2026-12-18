@@ -1143,32 +1143,26 @@ def movingAverage(x, N):
 
     with :math:`x[n] = 0` outside the signal (zero padding at the edges).
     """
-    try:
-        x.shape[1]
-        input1D = False
-    except IndexError:
-        x = x.reshape(len(x), 1)
-        input1D = True
+    if not isinstance(N, (int, np.integer)) or N < 1:
+        raise ValueError("Window size must be a positive integer.")
+    x = np.asarray(x)
+    if x.ndim not in (1, 2):
+        raise ValueError("Expected a 1D or 2D sample array.")
+    # Integer samples can have a fractional average; retain native precision
+    # for floating-point and complex optical captures.
+    if x.dtype.kind in "biu":
+        x = x.astype(np.float64)
+    if N == 1 or x.size == 0:
+        return x.copy()
 
-    nCol = x.shape[1]
-    y = np.zeros(x.shape, dtype=x.dtype)
-
-    startInd = N // 2
-
-    endInd = -N // 2 + 1 if N % 2 else -N // 2
-    for indCol in range(nCol):
-        # Pad the signal with zeros at both ends
-        padded_x = np.pad(x[:, indCol], (N // 2, N // 2), mode="constant")
-
-        # Calculate moving average using convolution
-        h = np.ones(N) / N
-        # ma = np.convolve(padded_x, h, "same")
-        ma = signal.fftconvolve(padded_x, h, "same")
-        y[:, indCol] = ma[startInd:endInd]
-
-    if input1D:
-        y = y.flatten()
-
+    h = np.ones(N) / N
+    # scipy's 'same' mode takes the centered slice of the full convolution,
+    # with the zero-padding and even-window alignment documented above.
+    if x.ndim == 1:
+        return signal.fftconvolve(x, h, "same").astype(x.dtype, copy=False)
+    y = np.empty_like(x)
+    for col in range(x.shape[1]):
+        y[:, col] = signal.fftconvolve(x[:, col], h, "same")
     return y
 
 
