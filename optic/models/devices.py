@@ -736,13 +736,10 @@ def coherentReceiver(Es, Elo, paramFE=None, paramPD=None):
     paramPDchI = paramPD.copy()
     paramPDchQ = paramPD.copy()
 
-    try:
-        seed = paramPD.seed
-        # make sure to use different seeds for each balanced pair of photodiodes
-        paramPDchI.seed = seed
+    seed = getattr(paramPD, "seed", None)
+    if seed is not None:
+        # Make sure to use different seeds for each balanced pair of photodiodes.
         paramPDchQ.seed = seed + 7
-    except AttributeError:
-        pass
 
     # optical hybrid 2 x 4 90°
     Eo = opticalHybrid2x4(Es, Elo)
@@ -850,13 +847,10 @@ def pdmCoherentReceiver(Es, Elo, paramFE, paramPD=None):
     paramPDxPol = paramPD.copy()
     paramPDyPol = paramPD.copy()
 
-    try:
-        seed = paramPD.seed
-        # make sure to use different seeds for each polarization
-        paramPDxPol.seed = seed
+    seed = getattr(paramPD, "seed", None)
+    if seed is not None:
+        # Make sure to use different seeds for each polarization.
         paramPDyPol.seed = seed + 3
-    except AttributeError:
-        pass
 
     polRotation = getattr(paramFE, "polRotation", 0)
     pdl = getattr(paramFE, "pdl", 0)
