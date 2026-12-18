@@ -1495,14 +1495,12 @@ def calcMZM(sigIn, Vpi, u, Vb, ER):
 
     [2] Seimetz, M., High-Order Modulation for Optical Fiber Transmission. Springer Series in Optical Sciences. Springer Berlin Heidelberg, 2009.
     """
-    # convert extinction ratio from dB to linear scale
-    erLin = 10 ** (ER / 10)
-    gamma = 2 * np.sqrt(erLin) / (erLin + 1)
-
-    # The two arms apply opposite phase shifts ±θ, with amplitudes sqrt(1 ± gamma):
-    # [sqrt(1 + gamma) * exp(jθ) + sqrt(1 - gamma) * exp(-jθ)] / 2 = cI * cos(θ) + j * cQ * sin(θ)
-    cI = (np.sqrt(1 + gamma) + np.sqrt(1 - gamma)) / 2
-    cQ = (np.sqrt(1 + gamma) - np.sqrt(1 - gamma)) / 2
+    # These coefficients are algebraically equivalent to Eq. (3).
+    # Use the inverse field ratio instead of constructing a huge power
+    # ratio and subtracting nearly equal square roots to get cQ.
+    field_ratio = 10.0 ** (-np.abs(ER) / 20)
+    cI = 1 / np.sqrt(1 + field_ratio**2)
+    cQ = field_ratio * cI
     θ = (u + Vb) / (2 * Vpi) * np.pi
 
     return sigIn * (cI * np.cos(θ) + 1j * cQ * np.sin(θ))
