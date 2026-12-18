@@ -64,7 +64,8 @@ def edc(sigIn, param):
     Returns
     -------
     sigOut : np.array
-        Dispersion compensated output signal.
+        Dispersion compensated output signal. Zero fiber length or zero
+        dispersion returns an unchanged copy of the input.
 
     Notes
     -----
@@ -97,6 +98,13 @@ def edc(sigIn, param):
     [2] K. Kikuchi, “Fundamentals of Coherent Optical Fiber Communications”, J. Lightwave Technol., JLT, vol. 34, nº 1, p. 157–179, jan. 2016.
 
     """
+    L = getattr(param, "L", 50)
+    D = getattr(param, "D", 16)
+    # With no accumulated dispersion the inverse transfer function is 1.
+    # Avoid designing a zero-tap filter; keep the exact samples and shape.
+    if L == 0 or D == 0:
+        return sigIn.copy()
+
     try:
         Fs = param.Fs
     except AttributeError:
@@ -110,9 +118,7 @@ def edc(sigIn, param):
         sigIn = sigIn.reshape(sigIn.size, nModes)
         input1D = True
 
-    # check input parameters
-    L = getattr(param, "L", 50)
-    D = getattr(param, "D", 16)
+    # check the remaining input parameters
     Fc = getattr(param, "Fc", 193.1e12)
     Rs = getattr(param, "Rs", 32e9)
     NfilterCoeffs = getattr(param, "NfilterCoeffs", None)
