@@ -429,7 +429,8 @@ def fourthPowerFOE(sigIn, Fs, M=4):
     Parameters
     ----------
     sigIn : np.array
-        Input signal.
+        Input signal with samples along the first axis, either a single-mode
+        vector or a matrix of modes.
     Fs : float
         Sampling frequency.
     M : int, optional
@@ -438,7 +439,7 @@ def fourthPowerFOE(sigIn, Fs, M=4):
     Returns
     -------
     np.array, float
-        - The output signal after applying frequency offset correction.
+        - The output signal with the same shape as the input.
         - The estimated frequency offset.
 
     Notes
@@ -476,6 +477,8 @@ def fourthPowerFOE(sigIn, Fs, M=4):
     indFO = np.argmax(np.abs(fft(sigIn**M, axis=0)), axis=0)
     fo = f[indFO] / M
 
-    sigOut = sigIn * np.exp(-1j * 2 * np.pi * np.outer(t, fo))
+    # Unlike np.outer, the ufunc outer preserves a scalar offset as a
+    # one-dimensional time ramp instead of broadcasting it against all samples.
+    sigOut = sigIn * np.exp(-1j * 2 * np.pi * np.multiply.outer(t, fo))
 
     return sigOut.astype(sigIn.dtype, copy=False), fo
