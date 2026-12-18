@@ -222,3 +222,43 @@ class TestSSFM:
         assert signalPower(ssfm(sig, param)) == pytest.approx(
             signalPower(sig), rel=1e-9
         )
+
+
+def _set_parameters(**kwargs):
+    result = parameters()
+    vars(result).update(kwargs)
+    return result
+
+
+@pytest.mark.parametrize("length,span,step", [(85, 40, 3), (40, 40, 3), (7, 20, 3), (6, 20, 10)])
+def test_ssfm_covers_fractional_spans_and_steps(length, span, step):
+    rng = np.random.default_rng(134)
+    signal = 1e-3 * (rng.normal(size=64) + 1j * rng.normal(size=64))
+    params = _set_parameters(Fs=64e9, Ltotal=length, Lspan=span, hz=step,
+                        gamma=0, alpha=0.2, D=16, amp=None, prgsBar=False)
+    expected = linearFiberChannel(signal, _set_parameters(Fs=params.Fs, L=length,
+                                                      alpha=params.alpha, D=params.D))
+    np.testing.assert_allclose(ssfm(signal, params), expected, rtol=1e-11, atol=1e-14)
+
+
+def test_ssfm_partial_span_compensates_its_own_loss(monkeypatch):
+    from optic.models import channels
+
+    gains = []
+
+    def noiseless_edfa(signal, settings):
+        gains.append(settings.G)
+        return signal * 10 ** (settings.G / 20)
+
+    monkeypatch.setattr(channels, "edfa", noiseless_edfa)
+    signal = np.full(16, 0.01 + 0.002j)
+    args = dict(Fs=64e9, Ltotal=0.9, Lspan=0.3, hz=0.08,
+                gamma=0, alpha=0.2, D=0, amp="edfa", prgsBar=False)
+    # Decimal divisions must not accidentally create a zero-length amplifier.
+    np.testing.assert_allclose(ssfm(signal, _set_parameters(**args)), signal, rtol=1e-12)
+    np.testing.assert_allclose(gains, [0.06, 0.06, 0.06])
+    gains.clear()
+
+    args.update(Ltotal=0.95)
+    np.testing.assert_allclose(ssfm(signal, _set_parameters(**args)), signal, rtol=1e-12)
+    np.testing.assert_allclose(gains, [0.06, 0.06, 0.06, 0.01])

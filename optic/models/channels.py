@@ -199,8 +199,9 @@ def ssfm(Ei, param=None):
     and the nonlinear operator is applied in the time domain, where it is the phase
     rotation :math:`\exp\left(j\gamma|A|^2h\right)`. The approximation in Eq. (2)
     has a global error of order :math:`h^2`. The link is composed of spans of length
-    :math:`L_{span}`, each one followed by an optical amplifier with gain
-    :math:`\alpha_{dB}L_{span}` dB, which compensates the span loss.
+    :math:`L_{span}`, with a shorter final span or step if needed. Each span is followed by an
+    optical amplifier with gain
+    :math:`\alpha_{dB}L_{actual}` dB, which compensates the span loss.
 
     References
     ----------
@@ -252,7 +253,6 @@ def ssfm(Ei, param=None):
 
     # edfa parameters
     paramAmp = parameters()
-    paramAmp.G = alpha * Lspan
     paramAmp.NF = NF
     paramAmp.Fc = Fc
     paramAmp.Fs = Fs
@@ -262,40 +262,49 @@ def ssfm(Ei, param=None):
     Nfft = len(Ei)
     ω = 2 * np.pi * Fs * fftfreq(Nfft)
 
-    Nspans = int(np.floor(Ltotal / Lspan))
-    Nsteps = int(np.floor(Lspan / hz))
+    if not np.isfinite(Ltotal) or Ltotal < 0:
+        raise ValueError("Ltotal must be finite and nonnegative")
+    if not all(np.isfinite(v) and v > 0 for v in (Lspan, hz)):
+        raise ValueError("Lspan and hz must be finite and positive")
 
-    Ech = Ei.reshape(
-        len(Ei),
-    )
+    def partition(length, nominal):
+        full = int(length / nominal)
+        remainder = length - full * nominal
+        # Exact multiples of fractional lengths can leave a rounding-sized tail.
+        # In particular, that tail must not create an extra EDFA.
+        if full and remainder <= 4 * np.spacing(length):
+            remainder = 0
+        return full, remainder
 
-    # define linear operator
-    linOperator = np.exp(-(α / 2) * (hz / 2) + 1j * (β2 / 2) * (ω**2) * (hz / 2))
+    Nspans, tail_span = partition(Ltotal, Lspan)
+    Ech = Ei.reshape(len(Ei))
+    linCoef = -(α / 2) + 1j * (β2 / 2) * ω**2
+    linOperator = np.exp(linCoef * (hz / 2))
+    full_steps, tail_step = partition(Lspan, hz)
+    full_span_tail_operator = np.exp(linCoef * (tail_step / 2)) if tail_step else None
 
-    for _ in tqdm(range(1, Nspans + 1), disable=not (prgsBar)):
+    def advance(field, step, operator):
+        field = ifft(field * operator)
+        field = field * np.exp(1j * γ * (field * np.conj(field)) * step)
+        return fft(field) * operator
+
+    for span in tqdm(range(Nspans + bool(tail_span)), disable=not prgsBar):
+        length = Lspan if span < Nspans else tail_span
+        steps, remaining = (full_steps, tail_step) if span < Nspans else partition(length, hz)
         Ech = fft(Ech)  # single-polarization field
+        for _ in range(steps):
+            Ech = advance(Ech, hz, linOperator)
+        if remaining:
+            operator = (full_span_tail_operator if span < Nspans
+                        else np.exp(linCoef * (remaining / 2)))
+            Ech = advance(Ech, remaining, operator)
 
-        # fiber propagation step
-        for _ in range(1, Nsteps + 1):
-            # First linear step (frequency domain)
-            Ech = Ech * linOperator
-
-            # Nonlinear step (time domain)
-            Ech = ifft(Ech)
-            Ech = Ech * np.exp(1j * γ * (Ech * np.conj(Ech)) * hz)
-
-            # Second linear step (frequency domain)
-            Ech = fft(Ech)
-            Ech = Ech * linOperator
-
-        # amplification step
         Ech = ifft(Ech)
         if amp == "edfa":
+            paramAmp.G = alpha * length
             Ech = edfa(Ech, paramAmp)
         elif amp == "ideal":
-            Ech = Ech * np.exp(α / 2 * Nsteps * hz)
-        elif amp is None:
-            Ech = Ech * np.exp(0)
+            Ech = Ech * np.exp(α / 2 * length)
 
     return (
         (
