@@ -657,46 +657,41 @@ def decimate(sigIn, param):
         \mathrm{Var}\left\{x[m\,\mathrm{SpS}_{in} + k]\right\}_m, \tag{1}
 
     .. math::
-        y[m] = x[n_0 + mD]. \tag{2}
+        y[m] = x[(n_0 \bmod D) + mD]. \tag{2}
+
+    Only complete symbols are used; a trailing partial symbol is discarded
+    to give all modes the same output length. Equal input and output rates
+    return an unchanged copy.
 
     References
     ----------
     [1] P. S. R. Diniz, E. A. B. da Silva, e S. L. Netto, Digital Signal Processing: System Analysis and Design. Cambridge University Press, 2010.
 
     """
-    sigIn = sigIn.copy()
-    try:
-        sigIn.shape[1]
-        input1D = False
-    except IndexError:
-        input1D = True
-        # If sigIn is a 1D array, reshape it to a 2D array
-        sigIn = sigIn.reshape(len(sigIn), 1)
+    sp_in, sp_out = param.SpSin, param.SpSout
+    if (not np.isfinite(sp_in) or not np.isfinite(sp_out)
+            or sp_in < 1 or sp_out < 1 or int(sp_in) != sp_in or int(sp_out) != sp_out
+            or int(sp_in) % int(sp_out)):
+        raise ValueError("SpSin/SpSout must give a positive integer decimation ratio.")
+    sp_in, sp_out = int(sp_in), int(sp_out)
+    if sp_in == sp_out:
+        return sigIn.copy()
 
-    decFactor = int(param.SpSin / param.SpSout)
-
-    # simple timing recovery
-    sampDelay = np.zeros(sigIn.shape[1])
-
-    # finds best sampling instant
-    # (maximum variance sampling time)
-    for k in range(sigIn.shape[1]):
-        a = sigIn[:, k].reshape(sigIn.shape[0], 1)
-        a = np.reshape(sigIn[:, k], (sigIn.shape[0], 1))
-        varVector = np.var(a.reshape(-1, param.SpSin), axis=0)
-        sampDelay[k] = np.where(varVector == np.amax(varVector))[0][0]
-    # downsampling
-    sigOut = sigIn[::decFactor, :].copy()
-
-    for k in range(sigIn.shape[1]):
-        sigIn[:, k] = np.roll(sigIn[:, k], -int(sampDelay[k]))
-        sigOut[:, k] = sigIn[0::decFactor, k]
-
+    input1D = sigIn.ndim == 1
     if input1D:
-        # If the output is 1D, return it as a 1D array
-        sigOut = sigOut.flatten()
-
-    return sigOut
+        sigIn = sigIn[:, None]
+    n_samples = len(sigIn) // sp_in * sp_in
+    if not n_samples:
+        raise ValueError("Decimation requires at least one complete symbol.")
+    factor = sp_in // sp_out
+    complete = sigIn[:n_samples]
+    variance = np.var(complete.reshape(-1, sp_in, complete.shape[1]), axis=0)
+    # Use the first point on the chosen sampling grid inside the capture.
+    # Circular shifts would wrap earlier samples back into the output tail.
+    phase = np.argmax(variance, axis=0) % factor
+    indices = np.arange(0, n_samples, factor)[:, None] + phase
+    sigOut = np.take_along_axis(complete, indices, axis=0)
+    return sigOut[:, 0] if input1D else sigOut
 
 
 def resample(sigIn, param):
