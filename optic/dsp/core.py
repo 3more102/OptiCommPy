@@ -922,10 +922,10 @@ def finddelay(x, y):
     correlation makes the estimate insensitive to a constant phase rotation between
     the sequences.
     """
-    xcorr = np.abs(signal.correlate(x, y))
-    delay = np.argmax(xcorr) - x.shape[0] + 1
+    xcorr = np.abs(signal.correlate(x, y, mode="full"))
+    lags = signal.correlation_lags(x.shape[0], y.shape[0], mode="full")
+    return lags[np.argmax(xcorr)]
 
-    return delay
 
 
 @njit
