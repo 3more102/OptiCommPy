@@ -481,11 +481,12 @@ def manakovSSF(Ei, param):
             phiRot = nlinPhaseRot(Ex_conv, Ey_conv, Pch, γ)
 
             if nlprMethod:
-                hz_ = (
-                    maxNlinPhaseRot / np.max(phiRot)
-                    if Lspan - z_current >= maxNlinPhaseRot / np.max(phiRot)
-                    else Lspan - z_current
-                )
+                peak_rotation = np.max(phiRot)
+                remaining = Lspan - z_current
+                # A dark field or linear channel imposes no nonlinear
+                # step-size restriction.
+                hz_ = (remaining if peak_rotation == 0 else
+                       min(remaining, maxNlinPhaseRot / peak_rotation))
             elif Lspan - z_current < hz:
                 hz_ = Lspan - z_current  # check that the remaining
                 # distance is not less than hz (due to non-integer
@@ -602,12 +603,16 @@ def convergenceCondition(Ex_fd, Ey_fd, Ex_conv, Ey_conv):
     Returns
     -------
     scalar
-        squared root of the MSE normalized by the power of the fields.
+        Square root of the MSE normalized by the power of the fields.
+        A zero reference with no change returns zero; a nonzero change
+        from zero returns positive infinity.
 
     """
-    return np.sqrt(norm(Ex_fd - Ex_conv) ** 2 + norm(Ey_fd - Ey_conv) ** 2) / np.sqrt(
-        norm(Ex_conv) ** 2 + norm(Ey_conv) ** 2
-    )
+    change = np.hypot(norm(Ex_fd - Ex_conv), norm(Ey_fd - Ey_conv))
+    reference = np.hypot(norm(Ex_conv), norm(Ey_conv))
+    if reference == 0:
+        return 0.0 if change == 0 else np.inf
+    return change / reference
 
 
 def awgn(sig, param):
