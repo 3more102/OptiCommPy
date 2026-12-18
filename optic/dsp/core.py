@@ -1328,7 +1328,8 @@ def blockwiseFFTConv(x, h, NFFT=None, freqDomainFilter=False):
     Returns
     -------
     y : np.array
-        The filtered output signal.
+        The filtered output signal. For time-domain taps, the output is complex
+        when either the input signal or the taps are complex arrays.
 
     Raises
     ------
@@ -1366,9 +1367,12 @@ def blockwiseFFTConv(x, h, NFFT=None, freqDomainFilter=False):
         logg.error("FFT size is smaller than filter length")
 
     if freqDomainFilter:
+        # Preserve the existing real-output convention for frequency responses.
+        complexOutput = np.any(np.iscomplex(x))
         # Assumes h is frequency response centered at DC
         h = np.pad(fftshift(ifft(h)), (0, NFFT - K), mode="constant")
     else:
+        complexOutput = np.iscomplexobj(x) or np.iscomplexobj(h)
         h = np.pad(h, (0, NFFT - K), mode="constant")
 
     H = fft(h)  # frequency response
@@ -1394,7 +1398,7 @@ def blockwiseFFTConv(x, h, NFFT=None, freqDomainFilter=False):
         # save valid part of the block
         y[blk * d : (blk + 1) * d] = y_blk[discard:]
 
-    if np.any(np.iscomplex(x)):
+    if complexOutput:
         return y[D : D + sigLen]
     else:
         return y[D : D + sigLen].real
