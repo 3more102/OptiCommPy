@@ -1658,7 +1658,12 @@ def autocorr(x, nTaps):
     [1] Gallager, R. G., Introduction to Random Signals and Applied Kalman Filtering. John Wiley & Sons, 2010.
     """
     N = len(x)
-    r = np.zeros(nTaps)
+    if nTaps < 1 or nTaps > N:
+        raise ValueError("nTaps must be between 1 and the number of samples.")
+    # Widen integer and low-precision fields before forming the products,
+    # and retain the imaginary part of complex nonzero-lag estimates.
+    x = x * 1.0
+    r = np.zeros(nTaps, dtype=x.dtype)
 
     for k in range(nTaps):
         for n in range(k, N):
