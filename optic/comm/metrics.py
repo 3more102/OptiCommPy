@@ -99,6 +99,10 @@ def bert(Irx, bitsTx=None, seed=123):
 
     For example, :math:`Q = 6` corresponds to :math:`P_b \approx 10^{-9}`.
 
+    When both bit classes have constant finite levels, decision uses the
+    lower level as the threshold. Q is signed infinity for distinct levels
+    and zero for identical levels (no eye opening).
+
     References
     ----------
     [1] Agrawal, Govind P. Fiber-optic communication systems. John Wiley & Sons, 2012.
@@ -110,12 +114,26 @@ def bert(Irx, bitsTx=None, seed=123):
         # generate reference pseudo-random bit sequence
         bitsTx = np.random.randint(2, size=Irx.size)
 
-    # get received signal statistics
-    I1 = np.mean(Irx[bitsTx == 1])  # average value of I1
-    I0 = np.mean(Irx[bitsTx == 0])  # average value of I0
+    levels1 = Irx[bitsTx == 1]
+    levels0 = Irx[bitsTx == 0]
+    # Test the samples themselves: floating-point averaging can give a
+    # nonzero std for repeated, identical decimal values.
+    if (
+        levels1.size and levels0.size
+        and np.isfinite(levels1[0]) and np.isfinite(levels0[0])
+        and np.all(levels1 == levels1[0]) and np.all(levels0 == levels0[0])
+    ):
+        I1, I0 = levels1[0], levels0[0]
+        Q = np.inf if I1 > I0 else -np.inf if I1 < I0 else 0.0
+        # No samples lie between the rails. A midpoint can round back to
+        # the higher rail when the levels are adjacent floating-point values.
+        bitsRx = Irx > min(I0, I1)
+        return np.mean(np.logical_xor(bitsRx, bitsTx)), Q
 
-    std1 = np.std(Irx[bitsTx == 1])  # standard deviation std1 of I1
-    std0 = np.std(Irx[bitsTx == 0])  # standard deviation std0 of I0
+    I1 = np.mean(levels1)
+    I0 = np.mean(levels0)
+    std1 = np.std(levels1)
+    std0 = np.std(levels0)
 
     Id = (std1 * I0 + std0 * I1) / (std1 + std0)  # optimal decision threshold
     Q = (I1 - I0) / (std1 + std0)  # Qfactor
