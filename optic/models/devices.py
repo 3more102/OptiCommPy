@@ -1150,10 +1150,8 @@ def adc(sigIn, param):
         sigIn = firFilter(hi, sigIn)
 
     if np.iscomplexobj(sigIn):
-        # Signal interpolation to the ADC's sampling frequency
-        sigOut = clockSamplingInterp(
-            np.real(sigIn), inFs, outFs, jitter
-        ) + 1j * clockSamplingInterp(np.imag(sigIn), inFs, outFs, jitter)
+        # A complex sample uses the same jittered instant for I and Q.
+        sigOut = clockSamplingInterp(sigIn, inFs, outFs, jitter)
 
         # clipping to [Vmin, Vmax]
         sigOut = np.clip(sigOut, Vmin + 1j * Vmin, Vmax + 1j * Vmax)
@@ -1291,10 +1289,8 @@ def dac(sigIn, param):
             np.imag(sigIn), nBits, Vmax, Vmin
         )
 
-        # Signal interpolation to the DAC's sampling frequency
-        sigOut = clockSamplingInterp(
-            np.real(sigOut), inFs, outFs, jitter
-        ) + 1j * clockSamplingInterp(np.imag(sigOut), inFs, outFs, jitter)
+        # A complex sample uses the same jittered instant for I and Q.
+        sigOut = clockSamplingInterp(sigOut, inFs, outFs, jitter)
     else:
         Vmax = np.max(sigIn)
         Vmin = np.min(sigIn)
