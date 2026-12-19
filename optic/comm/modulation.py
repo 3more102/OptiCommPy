@@ -621,37 +621,30 @@ def softEstimator(llr, bitMap, constSymb):
 
     softMean = np.zeros(numSymb, dtype=np.complex64)
     softVar = np.zeros(numSymb, dtype=np.float32)
-    absConst2 = np.abs(constSymb) ** 2
-
-    # Compute bit probabilities
-    Pb1 = llr2bitProb(llr)
-    Pb0 = 1.0 - Pb1
+    # Evaluate both tails independently; subtracting from one loses a small tail.
+    Pb1 = llr2bitProb(llr, np.float64)
+    Pb0 = llr2bitProb(-1.0 * llr, np.float64)
 
     for i in prange(numSymb):
-        # Clip LLRs
-        for k in range(numBits):
-            if llr[i, k] < -300:
-                llr[i, k] = -300
-            elif llr[i, k] > 300:
-                llr[i, k] = 300
-
         # Compute symbol probabilities
-        probSymbs = np.empty(M, dtype=np.float32)
+        probSymbs = np.empty(M, dtype=np.float64)
         for m in range(M):
             prob = 1.0
             for b in range(numBits):
                 prob *= Pb1[i, b] if bitMap[m, b] else Pb0[i, b]
             probSymbs[m] = prob
 
-        # Compute soft mean and variance
         acc_mean = 0.0 + 0.0j
-        acc_var = 0.0
         for m in range(M):
             acc_mean += constSymb[m] * probSymbs[m]
-            acc_var += absConst2[m] * probSymbs[m]
+
+        # Center before squaring to avoid cancellation for confident symbols.
+        acc_var = 0.0
+        for m in range(M):
+            acc_var += np.abs(constSymb[m] - acc_mean) ** 2 * probSymbs[m]
 
         softMean[i] = acc_mean
-        softVar[i] = acc_var - np.abs(acc_mean) ** 2
+        softVar[i] = acc_var
 
     return softMean, softVar
 
