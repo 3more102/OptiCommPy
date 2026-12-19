@@ -396,7 +396,7 @@ def clockSamplingInterp(x, inFs, outFs, jitter=0):
     Returns
     -------
     y : np.array
-        Resampled signal.
+        Resampled signal. Equal input and output rates preserve the sample count.
 
     Notes
     -----
@@ -420,7 +420,9 @@ def clockSamplingInterp(x, inFs, outFs, jitter=0):
     outTs = 1 / outFs
 
     tin = np.arange(0, x.shape[0]) * inTs
-    tout = np.arange(0, x.shape[0] * inTs, outTs)
+    # With equal clocks a floating stop/step ratio can round above N.
+    # Use the exact nominal input grid before adding any output jitter.
+    tout = tin.copy() if inFs == outFs else np.arange(0, x.shape[0] * inTs, outTs)
 
     if jitter > 0:
         dt = np.random.normal(0, jitter, tout.shape)
