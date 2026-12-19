@@ -1204,6 +1204,9 @@ def delaySignal(sig, delay, Fs=1, NFFT=1024):
         Y(f) = X(f)\, e^{-j2\pi f\tau}, \tag{1}
 
     which holds for any real :math:`\tau`, including fractions of the sampling period.
+    Whole-sample shifts move samples exactly and zero-fill values outside
+    the record, independent of the FFT size. Fractional shifts retain the FFT
+    approximation below.
     The frequency response in Eq. (1) is applied by blockwise FFT convolution
     (overlap-and-save, see :func:`blockwiseFFTConv`), after zero padding the signal to
     avoid the circular wrap-around of the delayed samples.
@@ -1214,6 +1217,22 @@ def delaySignal(sig, delay, Fs=1, NFFT=1024):
 
     # Calculate the length of the signal
     N = len(sig)
+
+    # A whole-sample shift only moves samples; an FFT would repeat the
+    # delay kernel modulo its tap count, aliasing larger shifts.
+    sample_delay = delay * Fs
+    if np.isfinite(sample_delay) and sample_delay == np.rint(sample_delay):
+        delayed = np.zeros_like(sig, dtype=np.result_type(sig.dtype, np.float64))
+        if abs(sample_delay) >= N:
+            return delayed
+        offset = int(sample_delay)
+        if offset > 0:
+            delayed[offset:] = sig[:-offset]
+        elif offset < 0:
+            delayed[:offset] = sig[-offset:]
+        else:
+            delayed[:] = sig
+        return delayed
 
     # Calculate the length of zero padding needed
     padLen = int(np.ceil(np.abs(delay * Fs)))
