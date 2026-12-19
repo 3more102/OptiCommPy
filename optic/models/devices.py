@@ -974,7 +974,7 @@ def basicLaserModel(param=None):
 
         - param.P : laser power [dBm] [default: 10 dBm]
         - param.lw : laser linewidth [Hz] [default: 1 kHz]
-        - param.RIN_var : variance of the RIN noise [default: 1e-20]
+        - param.RIN_var : variance of the optical-power fluctuation [W²] [default: 1e-20]
         - param.Fs : sampling rate [samples/s]
         - param.Ns : number of signal samples [default: 1e3]
         - param.seed : random seed for noise generation [default: None]
@@ -990,7 +990,7 @@ def basicLaserModel(param=None):
     The optical field at the laser output is modeled as
 
     .. math::
-        E(t) = \sqrt{P + \delta P(t)}\;\exp\left\{j\left[2\pi\Delta f\,t
+        E(t) = \sqrt{\max(P + \delta P(t), 0)}\;\exp\left\{j\left[2\pi\Delta f\,t
         + \phi(t)\right]\right\}, \tag{1}
 
     where :math:`P` is the average optical power, :math:`\Delta f` is the frequency
@@ -1000,8 +1000,9 @@ def basicLaserModel(param=None):
     :math:`\Delta\nu` is the laser linewidth (see :func:`optic.dsp.core.phaseNoise`).
     The relative intensity noise (RIN) is modeled by the random power fluctuation
     :math:`\delta P(t)`, a zero-mean Gaussian noise with variance ``RIN_var``
-    (generated as a circularly-symmetric complex Gaussian sequence, see
-    :func:`optic.dsp.core.gaussianComplexNoise`).
+    (generated as a real Gaussian sequence, see :func:`optic.dsp.core.gaussianNoise`).
+    Negative power samples are clipped at zero. If the variance is large relative
+    to the nominal power, clipping changes the output power statistics.
 
     References
     ----------
@@ -1032,8 +1033,9 @@ def basicLaserModel(param=None):
     # Simulate Maxwellian random walk phase noise
     pn = phaseNoise(lw, Ns, 1 / Fs, seedPN)
 
-    # Simulate relative intensity noise  (RIN)[todo:check correct model]
-    deltaP = gaussianComplexNoise(pn.shape, RIN_var, seedRIN)
+    # RIN changes optical power, not phase. Clip the Gaussian negative tail.
+    deltaP = gaussianNoise(pn.shape, RIN_var, seedRIN)
+    power = np.maximum(dBm2W(P) + deltaP, 0)
 
     # Apply frequency shift if required
     if freqShift != 0:
@@ -1042,7 +1044,7 @@ def basicLaserModel(param=None):
         fo = 0
 
     # Return optical signal
-    return np.sqrt(dBm2W(P) + deltaP) * np.exp(1j * (fo + pn))
+    return np.sqrt(power) * np.exp(1j * (fo + pn))
 
 
 def adc(sigIn, param):
