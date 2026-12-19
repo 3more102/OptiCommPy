@@ -244,7 +244,8 @@ def demodulateOFDM(sig, param=None):
     Parameters
     ----------
     sig : np.np.array
-        Complex-valued array representing the OFDM signal sequence received at one sample per symbol.
+        Real- or complex-valued received samples, at one sample per symbol.
+        This input is not modified.
     param : optic.utils.parameters object, optional
         Parameters for OFDM demodulation.
 
@@ -323,9 +324,9 @@ def demodulateOFDM(sig, param=None):
     # Cyclic prefix removal
     sig_par = sig_par[:, G : G + Nfft]
 
-    # FFT operation
-    for indFrame in range(numOFDMframes):
-        sig_par[indFrame, :] = fftshift(fft(sig_par[indFrame, :])) / np.sqrt(Nfft)
+    # Keep the complex FFT separate from the time-domain view: a real input
+    # would lose its quadrature on assignment, and the view may be read-only.
+    sig_par = fftshift(fft(sig_par, axis=-1), axes=-1) / np.sqrt(Nfft)
 
     if hermitSymmetry:
         # Removal of hermitian symmetry
