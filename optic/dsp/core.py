@@ -870,7 +870,7 @@ def symbolSync(rx, tx, SpS, mode="amp"):
 
         for k in range(nModes):
             # apply rotation
-            tx[:, k] = rot[k, swap[k]] * tx[:, k]
+            tx[:, k] = rot[swap[k], k] * tx[:, k]
 
             # calculate delay
             delay[k] = finddelay(np.real(tx[:, k]), np.real(rx[:, k]))
