@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 from optic.dsp.core import (
+    clockSamplingInterp,
     decimate,
     delaySignal,
     finddelay,
@@ -28,6 +29,37 @@ from optic.dsp.core import (
     upsample,
 )
 from optic.utils import parameters
+
+
+class TestClockSamplingInterp:
+    @pytest.mark.parametrize(
+        "sampling_rate, length, dtype",
+        [
+            (7.0, 59, np.float64),
+            (10.1, 3, np.float32),
+            (20e9, 11, np.float64),
+            (32e9, 15, np.complex128),
+        ],
+    )
+    def test_equal_clocks_preserve_shape_dtype_and_samples(self, sampling_rate, length, dtype):
+        x = np.arange(2 * length, dtype=np.float64).reshape(length, 2)
+        if np.issubdtype(dtype, np.complexfloating):
+            x = x + 1j * x[::-1]
+        x = x.astype(dtype)
+        y = clockSamplingInterp(x, sampling_rate, sampling_rate)
+        assert y.dtype == x.dtype
+        np.testing.assert_array_equal(y, x)
+        assert not np.shares_memory(y, x)
+
+    def test_equal_clocks_with_jitter_keep_nominal_sample_count(self):
+        x = np.full((15, 2), 1.25)
+        y = clockSamplingInterp(x, 32e9, 32e9, jitter=2e-13)
+        np.testing.assert_array_equal(y, x)
+
+    def test_unequal_clocks_preserve_interpolation_and_tail(self):
+        x = np.arange(4, dtype=np.float64).reshape(-1, 1)
+        got = clockSamplingInterp(x, 2.0, 4.0)
+        np.testing.assert_array_equal(got[:, 0], [0, .5, 1, 1.5, 2, 2.5, 3, 3])
 
 
 class TestFindDelay:
