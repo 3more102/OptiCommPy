@@ -954,7 +954,24 @@ def pnorm(x):
     where the average power :math:`P_x` is computed over all the elements of
     :math:`x`.
     """
-    return x / np.sqrt(np.mean(x * np.conj(x)).real)
+    # Scale by the largest real or imaginary component before squaring.
+    # Converting extrema before negation also avoids signed integer overflow.
+    if x.size == 0:
+        return x / np.sqrt(np.mean(x * np.conj(x)).real)
+    # Numba's imaginary-part operation on real strided arrays needs
+    # contiguous storage. Keep the original shape and values for the result.
+    components = np.ascontiguousarray(x)
+    scale = max(
+        float(np.max(components.real)),
+        -float(np.min(components.real)),
+        float(np.max(components.imag)),
+        -float(np.min(components.imag)),
+    )
+    if scale == 0 or not np.isfinite(scale):
+        return x / np.sqrt(np.mean(x * np.conj(x)).real)
+
+    scaled = x / scale
+    return scaled / np.sqrt(np.mean(scaled * np.conj(scaled)).real)
 
 
 @njit
