@@ -1318,7 +1318,7 @@ def blockwiseFFTConv(x, h, NFFT=None, freqDomainFilter=False):
     h : np.array
         Filter impulse response.
     NFFT : int, optional
-        FFT size to be used. Must be greater than the length of the filter.
+        FFT size to be used. Must be at least the length of the filter.
         If None, it will be set to the next power of 2 greater than or equal
         to the length of the filter. Default is None.
     freqDomainFilter : bool, optional
@@ -1333,7 +1333,7 @@ def blockwiseFFTConv(x, h, NFFT=None, freqDomainFilter=False):
     Raises
     ------
     ValueError
-        If NFFT is not greater than the length of the filter `h`.
+        If NFFT is smaller than the length of the filter `h`.
 
     Notes
     -----
@@ -1363,7 +1363,14 @@ def blockwiseFFTConv(x, h, NFFT=None, freqDomainFilter=False):
     if NFFT >= K:
         d = NFFT - K + 1  # block length required
     else:
-        logg.error("FFT size is smaller than filter length")
+        raise ValueError("FFT size is smaller than filter length")
+
+    # Explicit time-domain taps may produce a complex output even for real x.
+    # Preserve the established real-projection convention for frequency filters
+    # used by delaySignal, whose Nyquist component can be complex.
+    complex_output = np.any(np.imag(x)) or (
+        not freqDomainFilter and np.any(np.imag(h))
+    )
 
     if freqDomainFilter:
         # Assumes h is frequency response centered at DC
@@ -1394,7 +1401,7 @@ def blockwiseFFTConv(x, h, NFFT=None, freqDomainFilter=False):
         # save valid part of the block
         y[blk * d : (blk + 1) * d] = y_blk[discard:]
 
-    if np.any(np.iscomplex(x)):
+    if complex_output:
         return y[D : D + sigLen]
     else:
         return y[D : D + sigLen].real
