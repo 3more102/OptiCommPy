@@ -265,6 +265,9 @@ def demodulateOFDM(sig, param=None):
     Notes
     -----
     - The input signal must be sampled at one sample per symbol.
+    - With exactly one pilot, a frequency-flat channel is assumed; its complex
+      gain is used for every carrier. Frequency-selective interpolation
+      requires at least two pilots.
     - This function performs demodulation of the OFDM signal according to the provided parameters, including channel estimation and single tap equalization.
 
     For each received frame, the cyclic prefix is removed and the subcarrier
@@ -337,12 +340,18 @@ def demodulateOFDM(sig, param=None):
         for indFrame in range(numOFDMframes):
             H_est = sig_par[indFrame, :][pilotCarriers] / pilot
 
-            H_abs += interp1d(
-                pilotCarriers, np.abs(H_est), kind="linear", fill_value="extrapolate"
-            )(Carriers)
-            H_pha += interp1d(
-                pilotCarriers, np.angle(H_est), kind="linear", fill_value="extrapolate"
-            )(Carriers)
+            if Np == 1:
+                # A single observation cannot determine a frequency slope.
+                # Use a constant channel estimate for all carrier positions.
+                H_abs += np.full(Ns, np.abs(H_est[0]))
+                H_pha += np.full(Ns, np.angle(H_est[0]))
+            else:
+                H_abs += interp1d(
+                    pilotCarriers, np.abs(H_est), kind="linear", fill_value="extrapolate"
+                )(Carriers)
+                H_pha += interp1d(
+                    pilotCarriers, np.angle(H_est), kind="linear", fill_value="extrapolate"
+                )(Carriers)
 
             if indFrame == numOFDMframes - 1:
                 H_abs = H_abs / numOFDMframes
