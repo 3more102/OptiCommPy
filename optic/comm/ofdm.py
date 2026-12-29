@@ -14,7 +14,7 @@ OFDM utilities (:mod:`optic.comm.ofdm`)
 """
 
 import numpy as np
-from numpy.fft import fft, fftshift, ifft
+from numpy.fft import fft, fftshift, ifft, ifftshift
 from scipy.interpolate import interp1d
 
 
@@ -223,10 +223,16 @@ def modulateOFDM(symb, param=None):
         if hermitSymmetry:
             frameOFDM = hermit(frameOFDM)
 
-        # IFFT operation
+        # Align the zero-frequency bin with the center of the oversampled grid.
+        # The two pad widths may differ for odd FFT sizes; ifftshift is the
+        # inverse of the receiver's fftshift (including odd lengths).
+        paddedLength = SpS * Nfft
+        leftPad = paddedLength // 2 - Nfft // 2
+        rightPad = paddedLength - Nfft - leftPad
+        padded = np.pad(frameOFDM, (leftPad, rightPad), "constant")
         sigOFDM_par[indFrame, SpS * G : SpS * (G + Nfft)] = ifft(
-            fftshift(zeroPad(frameOFDM, (Nfft * (SpS - 1)) // 2))
-        ) * np.sqrt(SpS * Nfft)
+            ifftshift(padded)
+        ) * np.sqrt(paddedLength)
 
         # Cyclic prefix addition
         if G > 0:
