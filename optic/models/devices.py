@@ -296,8 +296,8 @@ def pbs(E, θ=0):
 
     Parameters
     ----------
-    E : (N,2) np.array
-        Input pol. multiplexed optical field.
+    E : (N,), (N,1), or (N,2) np.array
+        Input single-polarization or polarization-multiplexed optical field.
     θ : scalar, optional
         Rotation angle of input field in radians. The default is 0.
 
@@ -332,12 +332,12 @@ def pbs(E, θ=0):
     [1] M. Seimetz, High-Order Modulation for Optical Fiber Transmission. em Springer Series in Optical Sciences. Springer Berlin Heidelberg, 2009.
 
     """
-    try:
-        if E.shape[1] > 2:
-            logg.error("E need to be a (N,2) or a (N,) np.array")
-    except IndexError:
-        E = np.repeat(E, 2).reshape(-1, 2)
-        E[:, 1] = 0
+    if E.ndim == 1:
+        E = E[:, None]
+    if E.ndim != 2 or E.shape[1] not in (1, 2):
+        raise ValueError("E must contain one or two polarization columns")
+    if E.shape[1] == 1:
+        E = np.concatenate((E, np.zeros_like(E)), axis=1)
 
     rot = np.array([[np.cos(θ), -np.sin(θ)], [np.sin(θ), np.cos(θ)]]) + 1j * 0
 
